@@ -65,10 +65,6 @@ inputs, the publisher pins BuildKit, normalizes timestamps, uses a fixed source
 label, and disables BuildKit's per-build provenance in the index. Deployments
 can pin the published digest.
 
-GHCR cleanup runs on the first of each month at 03:41 UTC under the same
-package lock. It protects `latest` and images from the last 60 days, plus the
-10 newest older tagged versions. Manual cleanup defaults to a dry run.
-
 ## Configuration
 
 ### Upgrading an existing database
