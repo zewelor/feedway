@@ -47,6 +47,7 @@ jobs:
               - 'internal/**'
               - 'go.{mod,sum}'
               - 'tools/**'
+              - '.golangci.yml'
               - 'justfile'
               - 'compose.test.yaml'
               - '.github/workflows/ci.yaml'
