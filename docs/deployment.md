@@ -60,7 +60,11 @@ publication, including on reruns.
 
 The publisher builds an amd64/arm64 image and tags it with `latest` and the
 full commit SHA. The Actions summary records the commit, image digest, and run
-link. To keep the OCI index digest stable across builds with identical image
+link. To confirm publication for a revision, open its `publish` job and check
+that **Record published digest** succeeded and the summary lists the expected
+commit SHA and image digest. A run can finish green with publication skipped.
+
+To keep the OCI index digest stable across builds with identical image
 inputs, the publisher pins BuildKit, normalizes timestamps, uses a fixed source
 label, and disables BuildKit's per-build provenance in the index. Deployments
 can pin the published digest.
