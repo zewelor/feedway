@@ -44,7 +44,7 @@ small public surface, and few operator decisions.
 - Use Context7 for current upstream documentation before dependency or external-API work.
 - Pin external container images by digest. The deployment example intentionally uses
   `ghcr.io/zewelor/feedway:latest`; CI also publishes a full-commit-SHA tag.
-- Reference GitHub Actions by major tag, for example `actions/checkout@v7`.
+- Pin external GitHub Actions to full commit SHAs with a version comment.
 - Record Go tools with `go get -tool`. Justify every additional runtime dependency in review.
 - For a Go upgrade, verify the latest stable official `golang:<version>-trixie` multi-platform image, update its
   version and index digest together in `Dockerfile`, and run `just ci`, including `govulncheck`. Publishing is a
