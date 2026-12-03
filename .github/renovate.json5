@@ -23,8 +23,8 @@
   "ignorePaths": [".agents/**"],
   "packageRules": [
     {
-      "description": "Automerge non-major Go and Docker updates",
-      "matchManagers": ["docker-compose", "dockerfile", "gomod"],
+      "description": "Automerge non-major Go, Docker, and mise updates",
+      "matchManagers": ["docker-compose", "dockerfile", "gomod", "mise"],
       "matchUpdateTypes": ["digest", "minor", "patch", "pin"],
       "automerge": true,
     },
