@@ -9,7 +9,10 @@ test:
     flock 9
     compose=(docker compose -f compose.test.yaml -p "feedway-test-$$")
     trap '"${compose[@]}" down --volumes --remove-orphans' EXIT
-    "${compose[@]}" up --wait --wait-timeout 60 postgres
+    if ! "${compose[@]}" up --detach --wait --wait-timeout 60 postgres; then
+        "${compose[@]}" logs postgres
+        exit 1
+    fi
     go test -count=1 -race -tags=integration ./...
 
 # Run tests that do not require PostgreSQL.
