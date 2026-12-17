@@ -114,7 +114,7 @@ Only values that differ between deployment environments are configurable:
 | `DB_PASSWORD` | yes | — | PostgreSQL password |
 | `DB_HOST` | yes | — | PostgreSQL host |
 | `DB_PORT` | no | `5432` | PostgreSQL port |
-| `DB_SSLMODE` | no | `disable` | PostgreSQL TLS mode: `disable`, `require`, `verify-ca`, or `verify-full` |
+| `DB_SSLMODE` | no | `require` | PostgreSQL TLS mode: `disable`, `require`, `verify-ca`, or `verify-full` |
 | `DB_NAME` | yes | — | PostgreSQL database |
 | `DB_USER` | yes | — | PostgreSQL user |
 | `HTTP_PORT` | no | `80` | HTTP listen port inside the container |
@@ -175,10 +175,10 @@ values for an existing PostgreSQL 18 service. The Compose PostgreSQL service is
 a convenience for a small installation, not a requirement of the application
 image.
 
-The Compose example uses `DB_SSLMODE=disable` on its private container network.
-For an external PostgreSQL service, set `DB_SSLMODE` to the mode required by the
-provider; prefer `verify-full` when its certificate chain and hostname support
-verification.
+Feedway requires TLS by default. Use `DB_SSLMODE=verify-full` with a trusted CA
+to verify the server certificate and hostname. If your database does not support
+TLS, explicitly set `DB_SSLMODE=disable` before upgrading, as in the local
+Compose example.
 
 Feedway does not include Kubernetes manifests. Connect it to the database using
 the conventions of the platform you already operate.

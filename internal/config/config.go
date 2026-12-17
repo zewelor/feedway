@@ -10,7 +10,7 @@ import (
 
 const (
 	defaultDatabasePort           = 5432
-	defaultDatabaseSSLMode        = "disable"
+	defaultDatabaseSSLMode        = "require"
 	defaultHTTPPort               = 80
 	defaultRetentionDays          = 30
 	defaultFeedResponseMaxEntries = 100
