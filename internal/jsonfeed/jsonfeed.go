@@ -10,17 +10,11 @@ import (
 
 const version = "https://jsonfeed.org/version/1.1"
 
-type feed struct {
-	Version     string   `json:"version"`
-	Title       string   `json:"title"`
-	HomePageURL string   `json:"home_page_url,omitempty"`
-	FeedURL     string   `json:"feed_url,omitempty"`
-	Items       []item   `json:"items"`
-	Metadata    metadata `json:"_feedway"`
-}
-
-type metadata struct {
-	Truncated bool `json:"truncated"`
+type feedHeader struct {
+	Version     string `json:"version"`
+	Title       string `json:"title"`
+	HomePageURL string `json:"home_page_url,omitempty"`
+	FeedURL     string `json:"feed_url,omitempty"`
 }
 
 type item struct {
@@ -46,36 +40,32 @@ func Marshal(
 	if maxItems < 1 {
 		return nil, errors.New("maximum feed entries must be positive")
 	}
-	items := make([]item, 0, min(len(entries), maxItems))
-	document := feed{Version: version, Title: "Feedway"}
+	header := feedHeader{Version: version, Title: "Feedway"}
 	path := "/feed.json"
 	if selected != nil {
-		document.Title = selected.String()
+		header.Title = selected.String()
 		path = "/feeds/" + selected.String() + "/feed.json"
 	}
 	if baseURL != "" {
-		document.HomePageURL = baseURL + "/"
-		document.FeedURL = baseURL + path
+		header.HomePageURL = baseURL + "/"
+		header.FeedURL = baseURL + path
 	}
-	empty, err := document.marshal(items, false)
+	encodedHeader, err := json.Marshal(header)
 	if err != nil {
 		return nil, err
 	}
-	if len(empty) > maxBytes {
+	// Continue the header object with the items array and truncation metadata.
+	prefix := append(encodedHeader[:len(encodedHeader)-1], `,"items":[`...)
+	const complete = `],"_feedway":{"truncated":false}}`
+	const truncated = `],"_feedway":{"truncated":true}}`
+	if len(prefix)+len(complete) > maxBytes {
 		return nil, errors.New("maximum feed size is smaller than an empty feed")
 	}
-	truncatedEmpty, err := document.marshal(items, true)
-	if err != nil {
-		return nil, err
-	}
 
-	itemBytes := 0
-	truncated := false
-	for index, published := range entries {
-		if index == maxItems {
-			truncated = true
-			break
-		}
+	limit := min(len(entries), maxItems)
+	items := make([][]byte, 0, limit)
+	size := len(prefix)
+	for index, published := range entries[:limit] {
 		candidate := item{
 			ID:            published.ID,
 			URL:           baseURL + "/entries/" + published.ID,
@@ -94,29 +84,32 @@ func Marshal(
 			return nil, err
 		}
 
-		separatorBytes := 0
-		if len(items) > 0 {
-			separatorBytes = 1
+		nextSize := size + len(encoded)
+		if index > 0 {
+			nextSize++ // comma
 		}
-		candidateBytes := itemBytes + separatorBytes + len(encoded)
-		envelopeBytes := len(empty)
-		if index+1 < len(entries) {
-			envelopeBytes = len(truncatedEmpty)
+		suffix := truncated
+		if index+1 == len(entries) {
+			suffix = complete
 		}
-		if envelopeBytes+candidateBytes > maxBytes {
-			truncated = true
+		if nextSize+len(suffix) > maxBytes {
 			break
 		}
-
-		items = append(items, candidate)
-		itemBytes = candidateBytes
+		items = append(items, encoded)
+		size = nextSize
 	}
 
-	return document.marshal(items, truncated)
-}
-
-func (f feed) marshal(items []item, truncated bool) ([]byte, error) {
-	f.Items = items
-	f.Metadata.Truncated = truncated
-	return json.Marshal(f)
+	suffix := complete
+	if len(items) < len(entries) {
+		suffix = truncated
+	}
+	body := make([]byte, 0, size+len(suffix))
+	body = append(body, prefix...)
+	for i, encoded := range items {
+		if i > 0 {
+			body = append(body, ',')
+		}
+		body = append(body, encoded...)
+	}
+	return append(body, suffix...), nil
 }

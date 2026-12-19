@@ -14,14 +14,24 @@ import (
 func TestMarshalEmptyFeed(t *testing.T) {
 	t.Parallel()
 
-	got, err := jsonfeed.Marshal(nil, "", nil, 200, 1024)
+	const prefix = `{"version":"https://jsonfeed.org/version/1.1","title":"Feedway","items":[],"_feedway":{"truncated":`
+	const want = prefix + `false}}`
+	got, err := jsonfeed.Marshal(nil, "", nil, 200, len(want))
 	if err != nil {
-		t.Fatalf("Marshal() error = %v", err)
+		t.Fatal(err)
 	}
-
-	const want = `{"version":"https://jsonfeed.org/version/1.1","title":"Feedway","items":[],"_feedway":{"truncated":false}}`
 	if string(got) != want {
 		t.Errorf("Marshal() = %s, want %s", got, want)
+	}
+
+	entries := []entry.Published{{ID: "first", ContentHTML: mustParseHTML(t, "<p>first</p>")}}
+	got, err = jsonfeed.Marshal(entries, "", nil, 200, len(want))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const truncated = prefix + `true}}`
+	if string(got) != truncated {
+		t.Errorf("Marshal() = %s, want %s", got, truncated)
 	}
 }
 
