@@ -3,7 +3,7 @@ module github.com/zewelor/feedway
 go 1.27.5
 
 require (
-	github.com/jackc/pgx/v5 v5.14.0
+	github.com/jackc/pgx/v5 v5.14.1
 	github.com/microcosm-cc/bluemonday v1.0.27
 )
 
