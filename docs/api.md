@@ -78,6 +78,7 @@ assets. Successful responses use:
 Content-Type: text/html; charset=utf-8
 Content-Length: <response bytes>
 X-Content-Type-Options: nosniff
+Content-Security-Policy: default-src 'none'; img-src https: http:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 ```
 
 A database or rendering failure returns `500 Internal Server Error` with a
@@ -413,6 +414,7 @@ A successful response uses:
 Content-Type: text/html; charset=utf-8
 Content-Length: <response bytes>
 X-Content-Type-Options: nosniff
+Content-Security-Policy: default-src 'none'; img-src https: http:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 ```
 
 If the ID does not exist or retention has deleted the entry, the endpoint

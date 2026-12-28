@@ -678,8 +678,17 @@ func TestEntryPage(t *testing.T) {
 				if response.Header().Get("X-Content-Type-Options") != "nosniff" {
 					t.Errorf("X-Content-Type-Options = %q", response.Header().Get("X-Content-Type-Options"))
 				}
+				checkHTMLPolicy(t, response.Result().Header)
 			}
 		})
+	}
+}
+
+func checkHTMLPolicy(t *testing.T, headers http.Header) {
+	t.Helper()
+	const want = "default-src 'none'; img-src https: http:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+	if got := headers.Get("Content-Security-Policy"); got != want {
+		t.Errorf("Content-Security-Policy = %q, want %q", got, want)
 	}
 }
 
@@ -696,6 +705,7 @@ func TestHomePageHandlesZeroFeed(t *testing.T) {
 		if response.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
 		}
+		checkHTMLPolicy(t, response.Result().Header)
 		return response.Body.String()
 	}
 

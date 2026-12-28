@@ -22,7 +22,8 @@ import (
 const (
 	readinessTimeout = 2 * time.Second
 	// maxFeedBytes caps the JSON Feed and budgets raw HTML read from the database.
-	maxFeedBytes = 4 * 1024 * 1024
+	maxFeedBytes              = 4 * 1024 * 1024
+	htmlContentSecurityPolicy = "default-src 'none'; img-src https: http:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 )
 
 type errorResponse struct {
@@ -153,6 +154,7 @@ func writeHTML(response http.ResponseWriter, request *http.Request, body []byte)
 	response.Header().Set("Content-Type", "text/html; charset=utf-8")
 	response.Header().Set("Content-Length", strconv.Itoa(len(body)))
 	response.Header().Set("X-Content-Type-Options", "nosniff")
+	response.Header().Set("Content-Security-Policy", htmlContentSecurityPolicy)
 	response.WriteHeader(http.StatusOK)
 	if request.Method == http.MethodHead {
 		return
