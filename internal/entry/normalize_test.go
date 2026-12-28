@@ -163,6 +163,20 @@ func TestParseHTML(t *testing.T) {
 		t.Errorf("ParseHTML() = %q, want %q", got.String(), `<p>safe</p>`)
 	}
 
+	drifted, err := entry.ParseHTML(`<a href="https://example.com">link</a>`)
+	if err != nil {
+		t.Fatalf("ParseHTML() drifted error = %v", err)
+	}
+	if drifted.String() != `<a href="https://example.com" rel="nofollow">link</a>` {
+		t.Errorf("ParseHTML() drifted = %q", drifted.String())
+	}
+
+	link := `<a href="https://example.com">link</a>`
+	atLimit := strings.Repeat("x", 256*1024-len(link)) + link
+	if _, err := entry.ParseHTML(atLimit); err == nil {
+		t.Fatal("ParseHTML() accepted HTML exceeding 256 KiB after adding rel=nofollow")
+	}
+
 	if _, err := entry.ParseHTML(`<script>alert(1)</script>`); err == nil {
 		t.Fatal("ParseHTML() unsafe error = nil, want an error")
 	}

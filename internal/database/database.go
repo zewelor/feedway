@@ -163,13 +163,14 @@ func GetEntry(ctx context.Context, pool *pgxpool.Pool, id string) (entry.Publish
 	return published, true, nil
 }
 
-// ListEntries keeps the first entry beyond the HTML budget so the feed can detect truncation.
+// ListEntries includes the first entry crossing the HTML budget and reports
+// whether that budget omitted any of the requested rows.
 func ListEntries(
 	ctx context.Context,
 	pool *pgxpool.Pool,
 	selected *entry.Feed,
 	limit, maxHTMLBytes int,
-) ([]entry.Published, error) {
+) ([]entry.Published, bool, error) {
 	listCtx, cancel := context.WithTimeout(ctx, operationTimeout)
 	defer cancel()
 	var feed *string
@@ -190,13 +191,14 @@ func ListEntries(
 				LIMIT $1
 			), sized AS (
 				SELECT recent.*,
+				       lead(true, 1, false) OVER (ORDER BY created_at DESC, id DESC) AS has_more,
 				       COALESCE(sum(octet_length(content_html)) OVER (
 					       ORDER BY created_at DESC, id DESC
 					       ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
 				       ), 0) AS previous_html_bytes
 				FROM recent
 			)
-			SELECT id, title, content_html, created_at, has_data_json
+			SELECT id, title, content_html, created_at, has_data_json, has_more
 			FROM sized
 			WHERE previous_html_bytes <= $2
 			ORDER BY created_at DESC, id DESC
@@ -206,10 +208,11 @@ func ListEntries(
 		feed,
 	)
 	if err != nil {
-		return nil, fmt.Errorf("list entries: %w", err)
+		return nil, false, fmt.Errorf("list entries: %w", err)
 	}
 	defer rows.Close()
 
+	var hasMore bool
 	entries := make([]entry.Published, 0)
 	for rows.Next() {
 		var (
@@ -222,20 +225,21 @@ func ListEntries(
 			&contentHTML,
 			&published.CreatedAt,
 			&published.HasDataJSON,
+			&hasMore,
 		); err != nil {
-			return nil, fmt.Errorf("scan entry: %w", err)
+			return nil, false, fmt.Errorf("scan entry: %w", err)
 		}
 		published.ContentHTML, err = entry.ParseHTML(contentHTML)
 		if err != nil {
-			return nil, fmt.Errorf("validate entry content: %w", err)
+			return nil, false, fmt.Errorf("validate entry content: %w", err)
 		}
 		entries = append(entries, published)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate entries: %w", err)
+		return nil, false, fmt.Errorf("iterate entries: %w", err)
 	}
 
-	return entries, nil
+	return entries, hasMore, nil
 }
 
 func GetEntryData(ctx context.Context, pool *pgxpool.Pool, id string) ([]byte, bool, error) {

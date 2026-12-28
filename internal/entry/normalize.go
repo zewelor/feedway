@@ -81,11 +81,15 @@ func ParseHTML(contentHTML string) (HTML, error) {
 	if len(contentHTML) > maxContentHTMLBytes {
 		return HTML{}, errors.New("content_html must not exceed 256 KiB")
 	}
-	if strings.TrimSpace(htmlPolicy.Sanitize(contentHTML)) != contentHTML {
-		return HTML{}, errors.New("content_html is not sanitized")
+	sanitized := strings.TrimSpace(htmlPolicy.Sanitize(contentHTML))
+	if sanitized == "" {
+		return HTML{}, errors.New("content_html is empty after sanitization")
+	}
+	if len(sanitized) > maxContentHTMLBytes {
+		return HTML{}, errors.New("sanitized content_html must not exceed 256 KiB")
 	}
 
-	return HTML{value: contentHTML}, nil
+	return HTML{value: sanitized}, nil
 }
 
 func contentHash(title, contentHTML string) string {

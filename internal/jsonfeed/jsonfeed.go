@@ -33,6 +33,7 @@ type attachment struct {
 
 func Marshal(
 	entries []entry.Published,
+	omitted bool,
 	baseURL string,
 	selected *entry.Feed,
 	maxItems, maxBytes int,
@@ -89,7 +90,7 @@ func Marshal(
 			nextSize++ // comma
 		}
 		suffix := truncated
-		if index+1 == len(entries) {
+		if !omitted && index+1 == len(entries) {
 			suffix = complete
 		}
 		if nextSize+len(suffix) > maxBytes {
@@ -100,7 +101,7 @@ func Marshal(
 	}
 
 	suffix := complete
-	if len(items) < len(entries) {
+	if omitted || len(items) < len(entries) {
 		suffix = truncated
 	}
 	body := make([]byte, 0, size+len(suffix))

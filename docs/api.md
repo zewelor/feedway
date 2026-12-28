@@ -243,6 +243,11 @@ item contains `id`, `url`, `content_html`, `date_published`, and
 an optional `title`. When `BASE_URL` is set, `url` is an absolute public
 permalink; otherwise it is relative to the origin root, such as `/entries/{id}`.
 
+Feedway sanitizes stored `content_html` again when reading entries for JSON
+feeds and individual entry pages. The response reflects the current policy
+without rewriting stored content. If the result is empty or exceeds 256 KiB,
+the request fails with `500`.
+
 With `BASE_URL=https://feed.example.com`, the aggregate feed advertises
 `home_page_url: "https://feed.example.com/"` and
 `feed_url: "https://feed.example.com/feed.json"`. Both fields are omitted when
@@ -312,8 +317,10 @@ Example:
 ```
 
 The uncompressed representation is limited to 4 MiB. If the configured number
-of newest entries does not fit, Feedway serves the newest complete entries that
-do fit; it never serves a partial item. The response uses:
+of newest entries does not fit, Feedway serves only whole items, newest first.
+Feedway also stops reading stored HTML after the first entry that takes the
+total over 4 MiB. Sanitization can shrink that HTML, so the response can be
+smaller than 4 MiB even when the read limit excludes older entries. The response uses:
 
 ```http
 Content-Type: application/feed+json; charset=utf-8
@@ -341,9 +348,9 @@ Every successful feed representation includes the top-level JSON Feed extension
 ```
 
 `truncated` is `true` when the response omits older entries still present in
-PostgreSQL because of `FEED_RESPONSE_MAX_ENTRIES` or the 4 MiB response limit. It is
-`false` when all currently stored entries fit, including an empty database and
-exactly the configured entry count when those entries fit within the byte limit.
+PostgreSQL because of `FEED_RESPONSE_MAX_ENTRIES`, the stored HTML read limit,
+or the 4 MiB response limit. It is `false` when the response includes every
+matching entry, including when there are no matches.
 Returning the configured maximum count alone does not establish whether the
 feed is truncated. Entries are never split or skipped
 to make room for older ones: the feed stops at the first item that does not fit.
@@ -394,8 +401,8 @@ ignored and the request returns the normal `200` response.
 
 Returns one retained entry as a minimal HTML document. The page uses the entry
 title for both `<title>` and `<h1>`; an entry without a title uses `Feedway` for
-`<title>` and omits `<h1>`. The stored, sanitized `content_html` is rendered
-inside `<article>` without additional styling or JavaScript.
+`<title>` and omits `<h1>`. Feedway sanitizes `content_html` again on read
+and renders it inside `<article>` without additional styling or JavaScript.
 
 JSON Feed items use this endpoint as their `url`. `BASE_URL` makes it absolute;
 without that setting, it remains relative to the origin root as `/entries/{id}`.

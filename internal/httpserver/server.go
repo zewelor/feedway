@@ -65,7 +65,7 @@ func databaseHandler(config Config, pool *pgxpool.Pool, readiness *readiness, lo
 		},
 		func(ctx context.Context, selected *entry.Feed) ([]byte, error) {
 			// One extra row distinguishes a full feed from an actually truncated one.
-			entries, err := database.ListEntries(
+			entries, omitted, err := database.ListEntries(
 				ctx,
 				pool,
 				selected,
@@ -77,6 +77,7 @@ func databaseHandler(config Config, pool *pgxpool.Pool, readiness *readiness, lo
 			}
 			return jsonfeed.Marshal(
 				entries,
+				omitted,
 				config.BaseURL,
 				selected,
 				config.FeedResponseMaxEntries,

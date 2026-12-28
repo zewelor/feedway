@@ -212,7 +212,7 @@ func TestListEntriesUsesRequestedLimit(t *testing.T) {
 		t.Fatalf("insert entries: %v", err)
 	}
 
-	entries, err := ListEntries(t.Context(), pool, nil, 100, 4*1024*1024)
+	entries, _, err := ListEntries(t.Context(), pool, nil, 100, 4*1024*1024)
 	if err != nil {
 		t.Fatalf("ListEntries() error = %v", err)
 	}
@@ -232,7 +232,7 @@ func TestListEntriesUsesRequestedLimit(t *testing.T) {
 	if entries[99].ID != wantLastID {
 		t.Errorf("last ID = %q, want %q", entries[99].ID, wantLastID)
 	}
-	withExtra, err := ListEntries(t.Context(), pool, nil, 101, 4*1024*1024)
+	withExtra, _, err := ListEntries(t.Context(), pool, nil, 101, 4*1024*1024)
 	if err != nil {
 		t.Fatalf("ListEntries() lookahead error = %v", err)
 	}
@@ -270,15 +270,19 @@ func TestListEntriesBoundsHTMLRead(t *testing.T) {
 		wantCount int
 	}{
 		{name: "all fit", limit: 7, budget: 192, wantCount: 6},
+		{name: "last entry crosses budget", limit: 7, budget: 161, wantCount: 6},
 		{name: "newest entry exceeds budget", limit: 7, budget: 1, wantCount: 1},
 		{name: "first entry exceeding budget is retained", limit: 7, budget: 33, wantCount: 2},
 		{name: "exact budget keeps one more entry", limit: 7, budget: 64, wantCount: 3},
 		{name: "count limit applies first", limit: 2, budget: 64, wantCount: 2},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			entries, err := ListEntries(t.Context(), pool, nil, test.limit, test.budget)
+			entries, omitted, err := ListEntries(t.Context(), pool, nil, test.limit, test.budget)
 			if err != nil {
 				t.Fatal(err)
+			}
+			if want := test.wantCount < min(test.limit, 6); omitted != want {
+				t.Errorf("HTML budget omitted entries = %v, want %v", omitted, want)
 			}
 			if len(entries) != test.wantCount {
 				t.Fatalf("entry count = %d, want %d", len(entries), test.wantCount)

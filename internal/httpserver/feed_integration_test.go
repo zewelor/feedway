@@ -172,6 +172,8 @@ func testFeedTruncationLifecycle(t *testing.T, selected string) {
 	checkByteLimit("<p>" + strings.Repeat("x", 32*1024) + "</p>")
 	// Raw HTML fits the SQL budget, but JSON escaping of U+2028 exceeds the response limit.
 	checkByteLimit("<p>" + strings.Repeat("\u2028", 8*1024) + "</p>")
+	// Sanitization removes the comments, but the SQL budget still omits older rows.
+	checkByteLimit("<!--" + strings.Repeat("x", 32*1024) + "--><p>report</p>")
 	body, err = json.Marshal(struct {
 		Feed    *string `json:"feed"`
 		Content string  `json:"content_html"`

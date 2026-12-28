@@ -16,7 +16,7 @@ func TestMarshalEmptyFeed(t *testing.T) {
 
 	const prefix = `{"version":"https://jsonfeed.org/version/1.1","title":"Feedway","items":[],"_feedway":{"truncated":`
 	const want = prefix + `false}}`
-	got, err := jsonfeed.Marshal(nil, "", nil, 200, len(want))
+	got, err := jsonfeed.Marshal(nil, false, "", nil, 200, len(want))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +25,7 @@ func TestMarshalEmptyFeed(t *testing.T) {
 	}
 
 	entries := []entry.Published{{ID: "first", ContentHTML: mustParseHTML(t, "<p>first</p>")}}
-	got, err = jsonfeed.Marshal(entries, "", nil, 200, len(want))
+	got, err = jsonfeed.Marshal(entries, false, "", nil, 200, len(want))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestMarshalReportsTruncation(t *testing.T) {
 					ContentHTML: mustParseHTML(t, "<p>report</p>"),
 				}
 			}
-			body, err := jsonfeed.Marshal(entries, "", nil, test.limit, 1024*1024)
+			body, err := jsonfeed.Marshal(entries, false, "", nil, test.limit, 1024*1024)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -103,7 +103,7 @@ func TestMarshalFeedURLs(t *testing.T) {
 					selected = &parsed
 					path = "/feeds/" + name + "/feed.json"
 				}
-				body, err := jsonfeed.Marshal(nil, baseURL, selected, 100, 4096)
+				body, err := jsonfeed.Marshal(nil, false, baseURL, selected, 100, 4096)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -157,7 +157,7 @@ func TestMarshalEntries(t *testing.T) {
 			ContentHTML: secondHTML,
 			CreatedAt:   time.Date(2026, 7, 16, 10, 0, 0, 0, time.UTC),
 		},
-	}, "https://feed.example.com", nil, 200, 1024)
+	}, false, "https://feed.example.com", nil, 200, 1024)
 	if err != nil {
 		t.Fatalf("Marshal() error = %v", err)
 	}
@@ -185,7 +185,7 @@ func TestMarshalUsesRelativeEntryURLWithoutBaseURL(t *testing.T) {
 			ContentHTML: mustParseHTML(t, "<p>first</p>"),
 			CreatedAt:   time.Date(2026, 7, 16, 12, 0, 0, 0, time.UTC),
 		},
-	}, "", nil, 200, 1024)
+	}, false, "", nil, 200, 1024)
 	if err != nil {
 		t.Fatalf("Marshal() error = %v", err)
 	}
@@ -222,18 +222,24 @@ func testMarshalByteBoundaries(t *testing.T, baseURL string, selected *entry.Fee
 		{ID: "first", ContentHTML: mustParseHTML(t, "<p>first</p>")},
 		{ID: "second", ContentHTML: mustParseHTML(t, "<p>second</p>")},
 	}
-	first, err := jsonfeed.Marshal(entries[:1], baseURL, selected, 200, 4096)
+	first, err := jsonfeed.Marshal(entries[:1], false, baseURL, selected, 200, 4096)
 	if err != nil {
 		t.Fatal(err)
 	}
-	complete, err := jsonfeed.Marshal(entries, baseURL, selected, 200, 4096)
+	complete, err := jsonfeed.Marshal(entries, false, baseURL, selected, 200, 4096)
 	if err != nil {
 		t.Fatal(err)
 	}
-	exact, err := jsonfeed.Marshal(entries, baseURL, selected, 200, len(complete))
+	exact, err := jsonfeed.Marshal(entries, false, baseURL, selected, 200, len(complete))
 	if err != nil || string(exact) != string(complete) {
 		t.Fatalf("complete feed at exact byte limit: error = %v, body = %s", err, exact)
 	}
+	// The true suffix is one byte shorter when the database omitted older entries.
+	limited, err := jsonfeed.Marshal(entries, true, baseURL, selected, 200, len(complete)-1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertTruncatedItems(t, limited, entries)
 	for _, test := range []struct {
 		name      string
 		limit     int
@@ -246,7 +252,7 @@ func testMarshalByteBoundaries(t *testing.T, baseURL string, selected *entry.Fee
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			body, err := jsonfeed.Marshal(entries, baseURL, selected, 200, test.limit)
+			body, err := jsonfeed.Marshal(entries, false, baseURL, selected, 200, test.limit)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -272,7 +278,7 @@ func mustParseHTML(t *testing.T, value string) entry.HTML {
 func TestMarshalRejectsLimitSmallerThanEmptyFeed(t *testing.T) {
 	t.Parallel()
 
-	if _, err := jsonfeed.Marshal(nil, "", nil, 200, 1); err == nil {
+	if _, err := jsonfeed.Marshal(nil, false, "", nil, 200, 1); err == nil {
 		t.Fatal("Marshal() error = nil, want size limit error")
 	}
 }
@@ -286,7 +292,7 @@ func TestMarshalDataAttachments(t *testing.T) {
 				{ID: "with-data", ContentHTML: mustParseHTML(t, "<p>report</p>"), HasDataJSON: true},
 				{ID: "without-data", ContentHTML: mustParseHTML(t, "<p>legacy</p>")},
 			}
-			body, err := jsonfeed.Marshal(entries, baseURL, nil, 200, 4096)
+			body, err := jsonfeed.Marshal(entries, false, baseURL, nil, 200, 4096)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -308,11 +314,11 @@ func TestMarshalDataAttachments(t *testing.T) {
 			if attachment.URL != baseURL+"/entries/with-data/data.json" || attachment.MIMEType != "application/json" {
 				t.Errorf("attachment = %+v", attachment)
 			}
-			newest, err := jsonfeed.Marshal(entries[:1], baseURL, nil, 200, len(body))
+			newest, err := jsonfeed.Marshal(entries[:1], false, baseURL, nil, 200, len(body))
 			if err != nil {
 				t.Fatal(err)
 			}
-			limited, err := jsonfeed.Marshal(entries, baseURL, nil, 200, len(newest))
+			limited, err := jsonfeed.Marshal(entries, false, baseURL, nil, 200, len(newest))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -359,7 +365,7 @@ func assertTruncatedItems(t *testing.T, body []byte, want []entry.Published) {
 func TestMarshalRejectsInvalidEntryLimit(t *testing.T) {
 	t.Parallel()
 	for _, limit := range []int{0, -1} {
-		if _, err := jsonfeed.Marshal(nil, "", nil, limit, 1024); err == nil {
+		if _, err := jsonfeed.Marshal(nil, false, "", nil, limit, 1024); err == nil {
 			t.Errorf("Marshal() accepted entry limit %d", limit)
 		}
 	}
