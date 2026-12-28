@@ -1,5 +1,10 @@
 # Feedway
 
+## North Star
+
+Make generated content as easy to read as any other feed subscription. Favor reliable publishing, compatibility
+with existing feed readers, and minimal operational overhead. Leave the reading experience to the feed reader.
+
 ## Product contract
 
 - `README.md` states the product promise and links to the handbook. The relevant page under `docs/` owns each detailed
