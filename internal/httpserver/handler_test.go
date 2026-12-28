@@ -683,6 +683,38 @@ func TestEntryPage(t *testing.T) {
 	}
 }
 
+func TestHomePageHandlesZeroFeed(t *testing.T) {
+	t.Parallel()
+
+	render := func(feeds []entry.Feed) string {
+		t.Helper()
+		request := httptest.NewRequest(http.MethodGet, "/", nil)
+		response := httptest.NewRecorder()
+		homePage(func(context.Context) ([]entry.Feed, error) {
+			return feeds, nil
+		}, slog.New(slog.DiscardHandler)).ServeHTTP(response, request)
+		if response.Code != http.StatusOK {
+			t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
+		}
+		return response.Body.String()
+	}
+
+	empty := render([]entry.Feed{{}})
+	if !strings.Contains(empty, "No feeds yet.") || strings.Contains(empty, "<li>") || strings.Contains(empty, `rel="alternate"`) {
+		t.Error("zero feed should show the empty state without rows or discovery links")
+	}
+
+	valid, err := entry.ParseFeed("daily-briefing")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mixed := render([]entry.Feed{{}, valid})
+	if strings.Count(mixed, "<li>") != 1 || strings.Count(mixed, `rel="alternate"`) != 1 ||
+		strings.Count(mixed, `href="/feeds/daily-briefing/feed.json"`) != 2 || !strings.Contains(mixed, "<span>Daily Briefing</span>") {
+		t.Error("expected only the valid feed in the list and discovery links")
+	}
+}
+
 func TestFeed(t *testing.T) {
 	t.Parallel()
 

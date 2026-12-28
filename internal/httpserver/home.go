@@ -34,6 +34,9 @@ func homePage(load loadFeeds, logger *slog.Logger) http.HandlerFunc {
 		}
 		feeds := make([]homeFeed, 0, len(identifiers))
 		for _, identifier := range identifiers {
+			if identifier.String() == "" {
+				continue
+			}
 			words := strings.Split(identifier.String(), "-")
 			for i, word := range words {
 				words[i] = strings.ToUpper(word[:1]) + word[1:]
