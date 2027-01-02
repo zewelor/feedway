@@ -20,7 +20,6 @@ import (
 )
 
 const (
-	readinessTimeout = 2 * time.Second
 	// maxFeedBytes caps the JSON Feed and budgets raw HTML read from the database.
 	maxFeedBytes              = 4 * 1024 * 1024
 	htmlContentSecurityPolicy = "default-src 'none'; img-src https: http:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
@@ -63,10 +62,6 @@ var entryPageTemplate = template.Must(template.New("entry").Parse(`<!doctype htm
 </html>
 `))
 
-type databasePinger interface {
-	Ping(context.Context) error
-}
-
 type publishEntry func(context.Context, entry.Values) (string, bool, error)
 type loadEntry func(context.Context, string) (entry.Published, bool, error)
 type loadEntryData func(context.Context, string) ([]byte, bool, error)
@@ -85,7 +80,7 @@ func newHandler(
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", homePage(list, logger))
 	mux.HandleFunc("GET /healthz", health)
-	mux.HandleFunc("GET /readyz", readiness.handle(logger))
+	mux.HandleFunc("GET /readyz", readiness.handle())
 	mux.Handle("POST /api/v1/entries", authenticate(
 		apiToken,
 		requireJSON(http.HandlerFunc(entries(publish, logger))),
@@ -244,28 +239,15 @@ func health(response http.ResponseWriter, _ *http.Request) {
 	response.WriteHeader(http.StatusOK)
 }
 
-func (r *readiness) handle(logger *slog.Logger) http.HandlerFunc {
-	return func(response http.ResponseWriter, request *http.Request) {
+func (r *readiness) handle() http.HandlerFunc {
+	return func(response http.ResponseWriter, _ *http.Request) {
 		if r.isShuttingDown.Load() {
-			writeError(response, http.StatusServiceUnavailable, "not ready")
-			return
-		}
-
-		if err := pingDatabase(request.Context(), r.database, readinessTimeout); err != nil {
-			logger.WarnContext(request.Context(), "readiness check failed", "error", err)
 			writeError(response, http.StatusServiceUnavailable, "not ready")
 			return
 		}
 
 		response.WriteHeader(http.StatusOK)
 	}
-}
-
-func pingDatabase(ctx context.Context, database databasePinger, timeout time.Duration) error {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-
-	return database.Ping(ctx)
 }
 
 func entries(publish publishEntry, logger *slog.Logger) http.HandlerFunc {

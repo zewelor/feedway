@@ -55,7 +55,7 @@ func TestEntryDataLifecycle(t *testing.T) {
 		server := httptest.NewServer(databaseHandler(
 			Config{APIToken: testAPIToken, BaseURL: "https://feed.example.com", FeedResponseMaxEntries: 100},
 			pool,
-			&readiness{database: pool},
+			&readiness{},
 			slog.New(slog.NewTextHandler(io.Discard, nil)),
 		))
 		t.Cleanup(server.Close)

@@ -35,9 +35,7 @@ func Run(ctx context.Context, config Config, pool *pgxpool.Pool, logger *slog.Lo
 		return fmt.Errorf("listen HTTP: %w", err)
 	}
 
-	readiness := &readiness{
-		database: pool,
-	}
+	readiness := &readiness{}
 	server := &http.Server{
 		Handler:           databaseHandler(config, pool, readiness, logger),
 		ReadHeaderTimeout: 5 * time.Second,
@@ -129,6 +127,5 @@ func serve(
 }
 
 type readiness struct {
-	database       databasePinger
 	isShuttingDown atomic.Bool
 }

@@ -1,6 +1,11 @@
 package database
 
-import "testing"
+import (
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
 
 func TestPoolConfig(t *testing.T) {
 	t.Setenv("PGHOST", "ambient.example")
@@ -43,8 +48,20 @@ func TestPoolConfig(t *testing.T) {
 	if config.ConnConfig.TLSConfig.ServerName != database.Host {
 		t.Errorf("TLS server name = %q, want %q", config.ConnConfig.TLSConfig.ServerName, database.Host)
 	}
-	if config.MaxConns != 4 {
-		t.Errorf("max connections = %d, want 4", config.MaxConns)
+	if config.MaxConns != maxPoolConns {
+		t.Errorf("max connections = %d, want %d", config.MaxConns, maxPoolConns)
+	}
+	if config.MaxConnIdleTime != maxConnIdleTime {
+		t.Errorf("max conn idle time = %v, want %v", config.MaxConnIdleTime, maxConnIdleTime)
+	}
+	if config.ShouldPing == nil {
+		t.Fatal("ShouldPing = nil, want idle threshold check")
+	}
+	if config.ShouldPing(t.Context(), pgxpool.ShouldPingParams{IdleDuration: idlePingThreshold}) {
+		t.Errorf("ShouldPing(%v) = true, want false", idlePingThreshold)
+	}
+	if !config.ShouldPing(t.Context(), pgxpool.ShouldPingParams{IdleDuration: idlePingThreshold + time.Nanosecond}) {
+		t.Errorf("ShouldPing(%v) = false, want true", idlePingThreshold+time.Nanosecond)
 	}
 }
 

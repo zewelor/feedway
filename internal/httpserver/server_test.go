@@ -22,9 +22,7 @@ func TestServeShutsDownWhenContextIsCancelled(t *testing.T) {
 			response.WriteHeader(http.StatusOK)
 		}),
 	}
-	readiness := &readiness{
-		database: pinger{},
-	}
+	readiness := &readiness{}
 	result := make(chan error, 1)
 	t.Cleanup(func() {
 		cancel()

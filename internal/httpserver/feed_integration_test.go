@@ -51,7 +51,7 @@ func testFeedTruncationLifecycle(t *testing.T, selected string) {
 	server := httptest.NewServer(databaseHandler(
 		Config{APIToken: testAPIToken, FeedResponseMaxEntries: feedLimit},
 		pool,
-		&readiness{database: pool},
+		&readiness{},
 		slog.New(slog.NewTextHandler(&logs, nil)),
 	))
 	t.Cleanup(server.Close)

@@ -49,7 +49,7 @@ func TestNamedFeedsLifecycle(t *testing.T) {
 	server := httptest.NewServer(databaseHandler(
 		Config{APIToken: testAPIToken, FeedResponseMaxEntries: 2},
 		pool,
-		&readiness{database: pool},
+		&readiness{},
 		slog.New(slog.NewTextHandler(&logs, nil)),
 	))
 	t.Cleanup(server.Close)

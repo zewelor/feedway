@@ -456,9 +456,9 @@ Returns `200 OK` when the process is alive. It does not query PostgreSQL.
 
 ### `GET /readyz`
 
-Returns `200 OK` after startup has completed and PostgreSQL responds. It returns
-`503 Service Unavailable` while startup is incomplete, PostgreSQL is unavailable,
-or shutdown has started.
+Returns `200 OK` after startup and database preparation have completed and while
+the server is accepting traffic. It does not query PostgreSQL on each request.
+It returns `503 Service Unavailable` once shutdown has started.
 
 The `503` response uses the common error shape:
 

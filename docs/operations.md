@@ -6,21 +6,21 @@ Use the probes from the deployment environment:
 
 ```text
 GET /healthz  process is alive; does not query PostgreSQL
-GET /readyz   startup finished, PostgreSQL responds, shutdown has not started
+GET /readyz   startup and schema preparation finished, shutdown has not started; does not query PostgreSQL
 ```
 
 `/healthz` is suitable for a liveness check. `/readyz` is suitable for traffic
-routing and reports `503` until the database is ready or after shutdown begins.
-The complete HTTP contract is in the [API reference](api.md#health-and-readiness).
+routing and reports `503` once shutdown begins. Neither probe queries
+PostgreSQL, so idle instances can close pooled database connections instead of
+waking PostgreSQL on every probe. Startup still verifies database connectivity
+and schema preparation before the HTTP server starts listening. The complete
+HTTP contract is in the [API reference](api.md#health-and-readiness).
 
 ## Logs
 
 Successful health and readiness probes are not logged. Other requests use
 structured JSON logs containing the method, requested path, status, and
 duration. The path excludes the query string.
-
-When PostgreSQL makes readiness fail, Feedway also writes a `readiness check
-failed` warning with the underlying database error before the request log.
 
 With Docker Compose, follow the Feedway logs with:
 
@@ -98,7 +98,8 @@ There is no public edit endpoint for reassignment.
 | --- | --- |
 | Compose says `API_TOKEN` or `DB_PASSWORD` is required | Create `.env` as shown in the [deployment guide](deployment.md#quick-start-with-compose). |
 | Feedway rejects `API_TOKEN` | Generate a 64-character hexadecimal token with `openssl rand -hex 32`. |
-| `/readyz` returns `503` | Check `docker compose ps` and the PostgreSQL logs. |
+| Startup fails or `/readyz` is unreachable | Check `docker compose ps` and the PostgreSQL logs; Feedway starts HTTP only after connecting and preparing the schema. |
+| `/readyz` returns `503` | The process is shutting down; check whether the container is stopping or restarting. |
 | Publishing returns `401` | Check the `Authorization: Bearer ...` header and the credential value. |
 | Publishing returns `422` | Check the HTML limits and sanitization, and verify that `feed` is a valid lower-case identifier. |
 | Port 8080 is already allocated | Stop the conflicting process or change the published host port in Compose. The container listens on port 80 by default. |

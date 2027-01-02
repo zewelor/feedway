@@ -12,7 +12,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/zewelor/feedway/internal/entry"
 )
@@ -157,9 +156,7 @@ func TestHandler(t *testing.T) {
 			response := httptest.NewRecorder()
 			var logs bytes.Buffer
 			logger := slog.New(slog.NewJSONHandler(&logs, nil))
-			readiness := &readiness{
-				database: pinger{},
-			}
+			readiness := &readiness{}
 
 			newHandler(
 				testAPIToken,
@@ -309,28 +306,21 @@ func TestReadiness(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name                   string
-		databaseError          error
-		isShuttingDown         bool
-		expectedStatus         int
-		expectLog              bool
-		expectedReadinessError string
+		name           string
+		isShuttingDown bool
+		expectedStatus int
+		expectedError  string
+		expectLog      bool
 	}{
 		{
 			name:           "ready",
 			expectedStatus: http.StatusOK,
 		},
 		{
-			name:                   "database unavailable",
-			databaseError:          errors.New("database unavailable"),
-			expectedStatus:         http.StatusServiceUnavailable,
-			expectLog:              true,
-			expectedReadinessError: "database unavailable",
-		},
-		{
 			name:           "shutting down",
 			isShuttingDown: true,
 			expectedStatus: http.StatusServiceUnavailable,
+			expectedError:  "not ready",
 			expectLog:      true,
 		},
 	}
@@ -341,9 +331,7 @@ func TestReadiness(t *testing.T) {
 
 			var logs bytes.Buffer
 			logger := slog.New(slog.NewJSONHandler(&logs, nil))
-			readiness := &readiness{
-				database: pinger{err: test.databaseError},
-			}
+			readiness := &readiness{}
 			readiness.isShuttingDown.Store(test.isShuttingDown)
 			request := httptest.NewRequest(http.MethodGet, "/readyz", nil)
 			response := httptest.NewRecorder()
@@ -364,17 +352,20 @@ func TestReadiness(t *testing.T) {
 			if response.Code != test.expectedStatus {
 				t.Fatalf("status = %d, want %d", response.Code, test.expectedStatus)
 			}
+			if test.expectedError != "" {
+				var body errorResponse
+				if err := json.NewDecoder(response.Body).Decode(&body); err != nil {
+					t.Fatalf("decode error response: %v", err)
+				}
+				if body.Error != test.expectedError {
+					t.Fatalf("error = %q, want %q", body.Error, test.expectedError)
+				}
+			}
 			if test.expectLog && logs.Len() == 0 {
 				t.Fatal("access log is empty")
 			}
 			if !test.expectLog && logs.Len() != 0 {
 				t.Fatalf("logs = %q, want no access log", logs.String())
-			}
-			if test.expectedReadinessError != "" && !strings.Contains(
-				logs.String(),
-				`"msg":"readiness check failed","error":"`+test.expectedReadinessError+`"`,
-			) {
-				t.Fatalf("logs = %q, want readiness error %q", logs.String(), test.expectedReadinessError)
 			}
 		})
 	}
@@ -488,7 +479,7 @@ func TestPublishEntry(t *testing.T) {
 
 			newHandler(
 				testAPIToken,
-				&readiness{database: pinger{}},
+				&readiness{},
 				publish,
 				testEntry,
 				testEntryData,
@@ -648,7 +639,7 @@ func TestEntryPage(t *testing.T) {
 
 			newHandler(
 				testAPIToken,
-				&readiness{database: pinger{}},
+				&readiness{},
 				func(context.Context, entry.Values) (string, bool, error) {
 					return "stored-id", true, nil
 				},
@@ -814,7 +805,7 @@ func TestFeed(t *testing.T) {
 
 			newHandler(
 				testAPIToken,
-				&readiness{database: pinger{}},
+				&readiness{},
 				func(context.Context, entry.Values) (string, bool, error) {
 					return "stored-id", true, nil
 				},
@@ -879,7 +870,7 @@ func TestFeedConditionalRequests(t *testing.T) {
 
 	handler := newHandler(
 		testAPIToken,
-		&readiness{database: pinger{}},
+		&readiness{},
 		nil,
 		nil,
 		nil,
@@ -988,7 +979,7 @@ func TestPublishDataJSON(t *testing.T) {
 	called := false
 	newHandler(
 		testAPIToken,
-		&readiness{database: pinger{}},
+		&readiness{},
 		func(_ context.Context, values entry.Values) (string, bool, error) {
 			called = true
 			if got := values.DataJSON.String(); got != `{"count":9007199254740993,"sections":[]}` {
@@ -1009,28 +1000,6 @@ func TestPublishDataJSON(t *testing.T) {
 
 func testEntry(context.Context, string) (entry.Published, bool, error) {
 	return entry.Published{}, false, nil
-}
-
-func TestPingDatabaseTimeout(t *testing.T) {
-	t.Parallel()
-
-	err := pingDatabase(t.Context(), pinger{waitForContext: true}, time.Millisecond)
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("pingDatabase() error = %v, want context deadline exceeded", err)
-	}
-}
-
-type pinger struct {
-	err            error
-	waitForContext bool
-}
-
-func (p pinger) Ping(ctx context.Context) error {
-	if p.waitForContext {
-		<-ctx.Done()
-		return ctx.Err()
-	}
-	return p.err
 }
 
 func testEntryData(context.Context, string) ([]byte, bool, error) {
@@ -1071,7 +1040,7 @@ func TestEntryData(t *testing.T) {
 			response := httptest.NewRecorder()
 			newHandler(
 				testAPIToken,
-				&readiness{database: pinger{}},
+				&readiness{},
 				func(context.Context, entry.Values) (string, bool, error) { return "stored-id", true, nil },
 				testEntry,
 				load,

@@ -15,7 +15,12 @@ import (
 	"github.com/zewelor/feedway/internal/entry"
 )
 
-const operationTimeout = 5 * time.Second
+const (
+	operationTimeout  = 5 * time.Second
+	maxPoolConns      = 4
+	maxConnIdleTime   = 5 * time.Minute
+	idlePingThreshold = 30 * time.Second
+)
 
 //go:embed schema.sql
 var schema string
@@ -66,7 +71,11 @@ func poolConfig(database Config) (*pgxpool.Config, error) {
 	if err != nil {
 		return nil, fmt.Errorf("parse database configuration: %w", err)
 	}
-	config.MaxConns = 4
+	config.MaxConns = maxPoolConns
+	config.MaxConnIdleTime = maxConnIdleTime
+	config.ShouldPing = func(_ context.Context, params pgxpool.ShouldPingParams) bool {
+		return params.IdleDuration > idlePingThreshold
+	}
 
 	return config, nil
 }
