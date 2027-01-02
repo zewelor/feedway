@@ -188,7 +188,7 @@ just test
 ```
 
 For Markdown formatting checks and the complete local CI gate, also install
-`mise` and make it available on `PATH`, then install the pinned dprint version:
+`mise` and make it available on `PATH`, then install dprint:
 
 ```bash
 mise install
