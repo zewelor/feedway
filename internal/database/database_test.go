@@ -54,6 +54,9 @@ func TestPoolConfig(t *testing.T) {
 	if config.MaxConnIdleTime != maxConnIdleTime {
 		t.Errorf("max conn idle time = %v, want %v", config.MaxConnIdleTime, maxConnIdleTime)
 	}
+	if config.PingTimeout != pingTimeout {
+		t.Errorf("ping timeout = %v, want %v", config.PingTimeout, pingTimeout)
+	}
 	if config.ShouldPing == nil {
 		t.Fatal("ShouldPing = nil, want idle threshold check")
 	}

@@ -20,6 +20,7 @@ const (
 	maxPoolConns      = 4
 	maxConnIdleTime   = 5 * time.Minute
 	idlePingThreshold = 30 * time.Second
+	pingTimeout       = time.Second
 )
 
 //go:embed schema.sql
@@ -73,6 +74,7 @@ func poolConfig(database Config) (*pgxpool.Config, error) {
 	}
 	config.MaxConns = maxPoolConns
 	config.MaxConnIdleTime = maxConnIdleTime
+	config.PingTimeout = pingTimeout
 	config.ShouldPing = func(_ context.Context, params pgxpool.ShouldPingParams) bool {
 		return params.IdleDuration > idlePingThreshold
 	}
